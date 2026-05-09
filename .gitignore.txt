@@ -1,0 +1,3 @@
+git add .
+git commit -m "Remove unnecessary files"
+git push
