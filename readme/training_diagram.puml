@@ -1,0 +1,73 @@
+@startuml Training Process Diagram
+
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam activityStyle rounded
+
+title Machine Learning Model Training Process
+
+start
+
+:User Provides Dataset Paths;
+note right
+    - Good queries file
+    - Bad queries file
+end note
+
+:Read Good Queries File;
+:Read Bad Queries File;
+
+:Create DataFrames;
+note right
+    Good Data:
+    - URLs: goodqueries.txt
+    - Labels: 0 (safe)
+    
+    Bad Data:
+    - URLs: badqueries.txt
+    - Labels: 1 (malicious)
+end note
+
+:Merge DataFrames;
+
+:Initialize TF-IDF Vectorizer;
+
+:Transform URLs to Vectors;
+note right
+    TF-IDF converts text URLs
+    to numerical vectors
+end note
+
+:Split Dataset;
+note right
+    - 80% Training
+    - 20% Testing
+end note
+
+:Initialize Logistic Regression\nModel;
+
+:Train Model on Training Data;
+
+:Evaluate on Test Data;
+
+:Calculate Accuracy Score;
+
+:Save Model and Vectorizer;
+note right
+    joblib.dump(
+        (model, vectorizer),
+        'model.joblib'
+    )
+end note
+
+:Display Training Results;
+note right
+    - Accuracy: 99%
+    - Model saved successfully
+end note
+
+stop
+
+@enduml
+
+

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <!-- Shield body -->
+  <path d="M24 4L6 11v12c0 10.5 7.7 20.3 18 22.7C34.3 43.3 42 33.5 42 23V11L24 4z"
+        fill="url(#pg-shield-grad)" opacity="0.15"/>
+  <path d="M24 4L6 11v12c0 10.5 7.7 20.3 18 22.7C34.3 43.3 42 33.5 42 23V11L24 4z"
+        stroke="url(#pg-shield-stroke)" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Pulse / heartbeat line -->
+  <polyline points="11,24 16,24 19,18 22,30 25,22 28,26 31,26 37,26"
+            stroke="url(#pg-pulse-grad)" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Center dot -->
+  <circle cx="24" cy="24" r="2" fill="#f59e0b"/>
+  <defs>
+    <linearGradient id="pg-shield-grad" x1="6" y1="4" x2="42" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#14b8a6"/>
+    </linearGradient>
+    <linearGradient id="pg-shield-stroke" x1="6" y1="4" x2="42" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#14b8a6"/>
+    </linearGradient>
+    <linearGradient id="pg-pulse-grad" x1="11" y1="24" x2="37" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#14b8a6"/>
+    </linearGradient>
+  </defs>
+</svg>

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseGuard — Subscription Requests</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    .admin-shell { display: flex; min-height: 100vh; }
+    .pg-sidebar { height: 100vh; position: sticky; top: 0; }
+    .admin-main { flex: 1; min-width: 0; }
+
+    /* ── Filter panel ───────────────────────────────────────── */
+    .filter-panel {
+      background: var(--pg-surface);
+      border-bottom: 1px solid var(--pg-border-faint);
+      padding: 14px var(--pg-space-xl);
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .filter-field { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
+    .filter-field label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--pg-text-faint); }
+    .filter-field select, .filter-field input { font-size: 0.8rem; padding: 7px 10px; }
+    .filter-actions { display: flex; gap: 8px; margin-inline-start: auto; align-items: flex-end; }
+
+    /* ── Status badge overrides ─────────────────────────────── */
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: var(--pg-radius-pill);
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .status-paid           { background: var(--pg-success-subtle);  color: #34d399;  border: 1px solid rgba(16,185,129,0.2); }
+    .status-pending_payment{ background: var(--pg-warning-subtle);  color: #fb923c;  border: 1px solid rgba(249,115,22,0.2); }
+    .status-pending_contact{ background: var(--pg-info-subtle);     color: var(--pg-info); border: 1px solid rgba(56,189,248,0.2); }
+
+    /* ── Result summary ─────────────────────────────────────── */
+    .result-bar {
+      display: flex;
+      align-items: center;
+      padding: 10px var(--pg-space-xl);
+      font-size: 0.82rem;
+      color: var(--pg-text-muted);
+      border-bottom: 1px solid var(--pg-border-faint);
+      background: var(--pg-surface);
+      gap: 12px;
+    }
+
+    /* ── Action row in table ────────────────────────────────── */
+    .row-actions { display: flex; gap: 6px; }
+    .row-actions button, .row-actions a { font-size: 0.75rem; padding: 4px 10px; }
+
+    /* ── Flash msg ──────────────────────────────────────────── */
+    .flash-msg {
+      padding: 10px var(--pg-space-xl);
+      font-size: 0.84rem;
+      background: var(--pg-success-subtle);
+      color: #34d399;
+      border-bottom: 1px solid rgba(16,185,129,0.15);
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    /* ── Confirmation modal ─────────────────────────────────── */
+    .pg-modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: var(--z-modal);
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+      opacity: 0; pointer-events: none; transition: opacity var(--pg-ease);
+    }
+    .pg-modal-overlay.open { opacity: 1; pointer-events: all; }
+    .pg-modal {
+      background: var(--pg-surface-2);
+      border: 1px solid var(--pg-border-faint);
+      border-radius: var(--pg-radius-xl);
+      padding: 28px;
+      max-width: 400px;
+      width: 100%;
+      transform: scale(0.95); transition: transform var(--pg-ease);
+    }
+    .pg-modal-overlay.open .pg-modal { transform: scale(1); }
+    .pg-modal-title { font-size: 1rem; font-weight: 700; color: #fff; margin-bottom: 8px; }
+    .pg-modal-body  { font-size: 0.875rem; color: var(--pg-text-muted); margin-bottom: 24px; }
+    .pg-modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+    @media (max-width: 768px) {
+      .filter-panel { padding-left: var(--pg-space-md); padding-right: var(--pg-space-md); }
+      .result-bar   { padding-left: var(--pg-space-md); padding-right: var(--pg-space-md); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="admin-shell">
+
+  <!-- ── Sidebar ────────────────────────────────────────────── -->
+  <aside class="pg-sidebar">
+    <a href="/" class="pg-sidebar-brand">
+      <img src="{{ url_for('static', filename='img/logo.svg') }}" width="24" height="24" alt="">
+      <span class="brand-name">PulseGuard<span class="brand-dot">.</span></span>
+    </a>
+    <ul class="pg-sidebar-nav">
+      <li><a href="/"><i class="fas fa-house"></i><span>Home</span></a></li>
+      <li class="nav-section-label">Monitor</li>
+      <li><a href="/console"><i class="fas fa-terminal"></i><span>Console</span></a></li>
+      <li><a href="/dashboard"><i class="fas fa-chart-line"></i><span>Dashboard</span></a></li>
+      <li class="nav-section-label">Admin</li>
+      <li><a href="/admin/requests" class="active"><i class="fas fa-users"></i><span>Subscriptions</span></a></li>
+      <li><a href="/admin/logout"><i class="fas fa-arrow-right-from-bracket"></i><span>Logout</span></a></li>
+    </ul>
+    <div class="pg-sidebar-footer">
+      <button class="pg-theme-btn" style="width:100%;justify-content:center;gap:6px;font-size:0.78rem;" title="Toggle theme">
+        <i class="fas fa-sun"></i><span>Theme</span>
+      </button>
+      <span style="font-size:0.72rem;color:var(--pg-text-faint);text-align:center;">{{ admin_email }}</span>
+    </div>
+  </aside>
+
+  <!-- ── Main content ───────────────────────────────────────── -->
+  <main class="admin-main">
+
+    <!-- Page header -->
+    <div class="pg-page-header">
+      <div>
+        <h1 class="pg-page-title" data-i18n="admin_requests_title">Subscription Requests</h1>
+        <div class="pg-page-subtitle">Manage all incoming reservation and payment requests</div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="pg-btn pg-btn-ghost pg-btn-sm" id="export-btn">
+          <i class="fas fa-download"></i>
+          <span data-i18n="admin_export">Export CSV</span>
+        </button>
+      </div>
+    </div>
+
+    {% if msg %}
+    <div class="flash-msg"><i class="fas fa-check-circle"></i> {{ msg }}</div>
+    {% endif %}
+
+    <!-- Filters -->
+    <form method="GET" action="/admin/requests">
+      <div class="filter-panel">
+        <div class="filter-field">
+          <label>Status</label>
+          <select class="pg-input pg-select" name="status">
+            <option value="" {% if not filters.status %}selected{% endif %}>All</option>
+            <option value="paid"            {% if filters.status=='paid' %}selected{% endif %}>Paid</option>
+            <option value="pending_payment" {% if filters.status=='pending_payment' %}selected{% endif %}>Pending Payment</option>
+            <option value="pending_contact" {% if filters.status=='pending_contact' %}selected{% endif %}>Pending Contact</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label>Plan</label>
+          <select class="pg-input pg-select" name="plan_code">
+            <option value="" {% if not filters.plan_code %}selected{% endif %}>All Plans</option>
+            {% for code, plan in plans.items() %}
+            <option value="{{ code }}" {% if filters.plan_code==code %}selected{% endif %}>{{ plan.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="filter-field">
+          <label>Org Type</label>
+          <select class="pg-input pg-select" name="company_type">
+            <option value="" {% if not filters.company_type %}selected{% endif %}>All Types</option>
+            {% for t in company_types %}
+            <option value="{{ t }}" {% if filters.company_type==t %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="filter-field">
+          <label>Country</label>
+          <select class="pg-input pg-select" name="country">
+            <option value="" {% if not filters.country %}selected{% endif %}>All Countries</option>
+            {% for c in countries %}
+            <option value="{{ c }}" {% if filters.country==c %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="filter-field">
+          <label>From</label>
+          <input class="pg-input" type="date" name="from_date" value="{{ filters.from_date }}">
+        </div>
+        <div class="filter-field">
+          <label>To</label>
+          <input class="pg-input" type="date" name="to_date" value="{{ filters.to_date }}">
+        </div>
+        <div class="filter-actions">
+          <button type="submit" class="pg-btn pg-btn-primary pg-btn-sm">
+            <i class="fas fa-filter"></i>
+            <span data-i18n="admin_filter">Filter</span>
+          </button>
+          <a href="/admin/requests" class="pg-btn pg-btn-ghost pg-btn-sm" data-i18n="admin_reset">Reset</a>
+        </div>
+      </div>
+    </form>
+
+    <!-- Result bar -->
+    <div class="result-bar">
+      <i class="fas fa-list" style="color:var(--pg-text-faint);"></i>
+      <span><strong style="color:#fff;">{{ reservations|length }}</strong> result{{ 's' if reservations|length != 1 else '' }}</span>
+      {% if filters.status or filters.plan_code or filters.company_type or filters.country or filters.from_date or filters.to_date %}
+      <span class="pg-badge pg-badge-accent" style="font-size:0.7rem;">Filtered</span>
+      {% endif %}
+    </div>
+
+    <!-- Table -->
+    <div style="padding: var(--pg-space-lg) var(--pg-space-xl) var(--pg-space-xl);">
+      {% if reservations %}
+      <div class="pg-table-wrap">
+        <table class="pg-table" id="requests-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Reservation No.</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Company</th>
+              <th>Plan</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in reservations %}
+            <tr data-row="{{ r | tojson | e }}">
+              <td style="color:var(--pg-text-faint);font-size:0.78rem;">{{ loop.index }}</td>
+              <td class="mono">{{ r.reservation_number }}</td>
+              <td style="font-weight:500;color:#fff;">{{ r.full_name }}</td>
+              <td style="font-size:0.82rem;">{{ r.email }}</td>
+              <td style="font-size:0.82rem;">{{ r.company_name }}</td>
+              <td>
+                <span class="pg-badge pg-badge-primary" style="font-size:0.68rem;">{{ r.plan_name }}</span>
+              </td>
+              <td style="font-weight:600;color:#fff;">EGP {{ "{:,}".format(r.plan_price_egp) }}</td>
+              <td>
+                {% if r.status == 'paid' %}
+                  <span class="status-badge status-paid"><i class="fas fa-check"></i> Paid</span>
+                {% elif r.status == 'pending_payment' %}
+                  <span class="status-badge status-pending_payment"><i class="fas fa-hourglass-half"></i> Pending Pay</span>
+                {% else %}
+                  <span class="status-badge status-pending_contact"><i class="fas fa-clock"></i> Pending Contact</span>
+                {% endif %}
+              </td>
+              <td class="mono" style="font-size:0.75rem;white-space:nowrap;">{{ r.created_at_readable }}</td>
+              <td>
+                <div class="row-actions">
+                  <a href="/admin/reservations/{{ r.id }}/print" target="_blank"
+                     class="pg-btn pg-btn-ghost pg-btn-sm" title="Print">
+                    <i class="fas fa-print"></i>
+                  </a>
+                  <button class="pg-btn pg-btn-danger pg-btn-sm"
+                          onclick="confirmDelete({{ r.id }}, '{{ r.reservation_number | e }}')"
+                          title="Delete">
+                    <i class="fas fa-trash"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="pg-empty">
+        <div class="pg-empty-icon"><i class="fas fa-inbox"></i></div>
+        <div class="pg-empty-title">No requests found</div>
+        <div class="pg-empty-desc">No subscription requests match the current filters.</div>
+      </div>
+      {% endif %}
+    </div>
+  </main>
+</div>
+
+<!-- ── Delete confirmation modal ────────────────────────────── -->
+<div class="pg-modal-overlay" id="delete-modal">
+  <div class="pg-modal">
+    <div class="pg-modal-title">Delete Reservation</div>
+    <div class="pg-modal-body" id="delete-msg">Are you sure you want to delete this reservation? This action cannot be undone.</div>
+    <div class="pg-modal-actions">
+      <button class="pg-btn pg-btn-ghost pg-btn-sm" onclick="closeModal()">Cancel</button>
+      <form method="POST" id="delete-form" style="display:inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="pg-btn pg-btn-danger pg-btn-sm">
+          <i class="fas fa-trash"></i> Delete
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div id="pg-toast-container"></div>
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+<script>
+/* ── Delete modal ─────────────────────────────────────────── */
+function confirmDelete(id, resNo) {
+  document.getElementById('delete-msg').textContent = `Delete reservation ${resNo}? This cannot be undone.`;
+  document.getElementById('delete-form').action = `/admin/reservations/${id}/delete`;
+  document.getElementById('delete-modal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('delete-modal').classList.remove('open');
+}
+document.getElementById('delete-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+/* ── Show flash toast ─────────────────────────────────────── */
+{% if msg %}
+document.addEventListener('DOMContentLoaded', () => {
+  PG.toast('success', 'Done', '{{ msg | e }}');
+});
+{% endif %}
+
+/* ── Export CSV ───────────────────────────────────────────── */
+document.getElementById('export-btn').addEventListener('click', () => {
+  const rows = [];
+  document.querySelectorAll('#requests-table tbody tr').forEach(tr => {
+    const cells = tr.querySelectorAll('td');
+    rows.push({
+      reservation_number: cells[1]?.textContent.trim(),
+      full_name:          cells[2]?.textContent.trim(),
+      email:              cells[3]?.textContent.trim(),
+      company:            cells[4]?.textContent.trim(),
+      plan:               cells[5]?.textContent.trim(),
+      amount:             cells[6]?.textContent.trim(),
+      status:             cells[7]?.textContent.trim(),
+      created:            cells[8]?.textContent.trim(),
+    });
+  });
+  PG.exportCSV(rows, 'pulseguard-requests.csv');
+});
+</script>
+</body>
+</html>

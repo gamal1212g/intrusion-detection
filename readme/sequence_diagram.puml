@@ -1,0 +1,76 @@
+@startuml Sequence Diagram
+
+!theme plain
+skinparam backgroundColor #FFFFFF
+
+title Sequence Diagram - Attack Detection Flow
+
+actor "Attacker" as Attacker
+participant "Web Server" as WebServer
+participant "MITMProxy" as MITMProxy
+participant "SocketIO Client" as SocketIO
+participant "Flask Server" as Flask
+participant "Rule Engine" as Rules
+participant "AI Engine" as AI
+participant "Web Interface" as WebUI
+database "Log File" as Logs
+
+== Request Interception ==
+Attacker -> WebServer: HTTP Request\n(example.com/search?q=UNION)
+WebServer -> MITMProxy: Proxy Request\n(Port 8080)
+
+== Data Extraction ==
+MITMProxy -> MITMProxy: Extract:\n- Method\n- URL\n- Headers\n- Content
+
+== Send to Detection ==
+MITMProxy -> SocketIO: Emit 'request' event\nwith request data
+SocketIO -> Flask: SocketIO Event\n(namespace="/")
+
+== Detection Process ==
+Flask -> Flask: Decode URL\n(unquote)
+
+alt Rule-Based Detection
+    Flask -> Rules: Check against rules.json
+    Rules -> Rules: Match pattern?\n(e.g., "UNION")
+    
+    alt Rule Matched
+        Rules -> Flask: Return: Match Found
+        Flask -> WebUI: Emit 'new_alert'\n(namespace="/web")
+        Flask -> Logs: Write alert.log
+        WebUI -> WebUI: Display Alert Card
+        WebUI -> WebUI: Play Sound
+        WebUI -> WebUI: Update Logs Page
+    end
+else No Rule Match - AI Detection
+    Flask -> AI: Load model.joblib
+    AI -> AI: Parse URL
+    AI -> AI: TF-IDF Vectorization
+    AI -> AI: Logistic Regression\nPrediction
+    
+    alt AI Detects Attack
+        AI -> Flask: Return: Malicious (1)
+        Flask -> WebUI: Emit 'new_alert'\n(namespace="/web")
+        Flask -> Logs: Write alert.log
+        WebUI -> WebUI: Display Alert Card
+        WebUI -> WebUI: Play Sound
+        WebUI -> WebUI: Update Logs Page
+    else AI Detects Safe
+        AI -> Flask: Return: Safe (0)
+        Flask -> Flask: No Action
+    end
+end
+
+== Response ==
+WebServer -> Attacker: HTTP Response\n(Normal Response)
+
+note over Flask,WebUI
+    Alert contains:
+    - Alert message
+    - Full URL
+    - HTTP Method
+    - Timestamp
+end note
+
+@enduml
+
+

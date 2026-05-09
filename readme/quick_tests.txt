@@ -1,0 +1,106 @@
+# Quick Test Commands for IDS
+# Run these individually in PowerShell (with proxy: -x http://127.0.0.1:8080)
+
+# ============================================
+# SQL INJECTION TESTS
+# ============================================
+
+# UNION-based SQL Injection (Rule-based - should trigger)
+curl.exe -x http://127.0.0.1:8888 "http://example.com/search?q=UNION%20SELECT%20*%20FROM%20users"
+
+# OR-based SQL Injection
+curl.exe -x http://127.0.0.1:8888 "http://hackeregypt.com/login?user=admin'%20OR%20'1'='1" | Out-Null
+
+# DROP TABLE
+curl.exe -x http://127.0.0.1:8080 "http://example.com/admin?action=DROP%20TABLE%20users"
+
+# INSERT statement
+curl.exe -x http://127.0.0.1:8080 "http://example.com/register?data=INSERT%20INTO%20users"
+
+# Comment injection
+curl.exe -x http://127.0.0.1:8080 "http://example.com/login?id=1'--"
+
+# Time-based blind
+curl.exe -x http://127.0.0.1:8080 "http://example.com/query?id=1%20AND%20SLEEP(5)"
+
+# Boolean-based
+curl.exe -x http://127.0.0.1:8080 "http://example.com/login?id=1%20AND%201=1"
+
+# Stacked queries
+curl.exe -x http://127.0.0.1:8080 "http://example.com/query?id=1;%20UPDATE%20users%20SET%20pass='hacked'"
+
+# ============================================
+# XSS TESTS
+# ============================================
+
+# Script tag in URL (Rule-based - should trigger)
+curl.exe -x http://127.0.0.1:8888 "http://example.com/page?input=script" | Out-Null
+
+# Script tag in POST content (Rule-based - should trigger)
+curl.exe -x http://127.0.0.1:8080 -X POST -H "Content-Type: application/x-www-form-urlencoded" -d "data=<script>alert('xss')</script>" "http://example.com/submit"
+
+# JavaScript event handler
+curl.exe -x http://127.0.0.1:8080 "http://example.com/search?q=onerror=alert(1)"
+
+# img tag with onerror
+curl.exe -x http://127.0.0.1:8080 "http://example.com/comment?text=<img%20src=x%20onerror=alert(1)>"
+
+# SVG with script
+curl.exe -x http://127.0.0.1:8080 -X POST -H "Content-Type: application/x-www-form-urlencoded" -d "svg=<svg><script>alert(1)</script></svg>" "http://example.com/upload"
+
+# Base64 encoded XSS
+curl.exe -x http://127.0.0.1:8080 "http://example.com/decode?data=PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=="
+
+# ============================================
+# COMMAND INJECTION TESTS
+# ============================================
+
+# Linux command injection
+curl.exe -x http://127.0.0.1:8080 "http://example.com/api?cmd=ls%20-la"
+
+# Windows command injection
+curl.exe -x http://127.0.0.1:8080 "http://example.com/exec?command=dir%20C:\\"
+
+# ============================================
+# PATH TRAVERSAL TESTS
+# ============================================
+
+# Linux path traversal
+curl.exe -x http://127.0.0.1:8080 "http://example.com/file?path=../../../etc/passwd"
+
+# Windows path traversal
+curl.exe -x http://127.0.0.1:8080 "http://example.com/download?file=..\\..\\..\\windows\\system32"
+
+# ============================================
+# OTHER INJECTION TESTS
+# ============================================
+
+# LDAP Injection
+curl.exe -x http://127.0.0.1:8080 "http://example.com/search?user=*)(uid=*"
+
+# XML Injection
+curl.exe -x http://127.0.0.1:8080 -X POST -H "Content-Type: application/xml" -d "<?xml version='1.0'?><user><name>admin</name><role>admin</role></user>" "http://example.com/xml"
+
+# SSI Injection
+curl.exe -x http://127.0.0.1:8080 "http://example.com/page?name=<!--#exec%20cmd='ls'-->"
+
+# ============================================
+# HEADER-BASED TESTS
+# ============================================
+
+# Header-based rule (Rule-based - should trigger)
+curl.exe -x http://127.0.0.1:8080 -H "Host: localhost" "http://example.com/test"
+
+# ============================================
+# NORMAL REQUESTS (Should NOT trigger)
+# ============================================
+
+# Normal request
+curl.exe -x http://127.0.0.1:8080 "http://example.com/about"
+
+# Normal home page
+curl.exe -x http://127.0.0.1:8080 "http://example.com/home"
+
+# Normal products page
+curl.exe -x http://127.0.0.1:8080 "http://example.com/products"
+

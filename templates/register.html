@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseGuard — Subscribe</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { min-height: 100vh; display: flex; flex-direction: column; }
+    .pg-navbar { position: sticky; }
+
+    .reg-wrap {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 40px 24px 60px;
+      gap: 40px;
+      align-items: start;
+      width: 100%;
+    }
+
+    /* ── Left: Plan selector ────────────────────────────────── */
+    .plan-col .col-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--pg-text-faint);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .plan-col .col-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--pg-border-faint);
+    }
+
+    /* Plan card */
+    .reg-plan-card {
+      background: var(--pg-surface);
+      border: 1.5px solid var(--pg-border-faint);
+      border-radius: var(--pg-radius-lg);
+      padding: 0;
+      cursor: pointer;
+      transition: all var(--pg-ease);
+      margin-bottom: 10px;
+      position: relative;
+      overflow: hidden;
+      display: block;
+    }
+    .reg-plan-card:hover {
+      border-color: rgba(13,148,136,0.4);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px rgba(13,148,136,0.1);
+    }
+    .reg-plan-card.selected {
+      border-color: var(--pg-primary);
+      box-shadow: 0 0 0 1px var(--pg-primary), 0 4px 24px rgba(13,148,136,0.18);
+    }
+    .reg-plan-card.featured-plan {
+      border-color: var(--pg-primary);
+    }
+    .reg-plan-card input[type="radio"] {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Accent left bar */
+    .reg-plan-card::before {
+      content: '';
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 3px;
+      background: var(--pg-border-faint);
+      transition: background var(--pg-ease);
+    }
+    [dir="ltr"] .reg-plan-card::before { left: 0; }
+    [dir="rtl"] .reg-plan-card::before { right: 0; }
+    .reg-plan-card.selected::before { background: var(--pg-primary); }
+    .reg-plan-card:hover::before    { background: rgba(13,148,136,0.4); }
+
+    /* Popular badge */
+    .reg-plan-badge {
+      position: absolute;
+      top: 12px;
+      font-size: 0.62rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 3px 10px;
+      border-radius: var(--pg-radius-pill);
+      background: var(--pg-accent);
+      color: #060d1a;
+      line-height: 1;
+    }
+    [dir="ltr"] .reg-plan-badge { right: 14px; }
+    [dir="rtl"] .reg-plan-badge { left: 14px; }
+
+    /* Card inner layout */
+    .reg-plan-inner {
+      padding: 18px 20px 18px 24px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px 16px;
+      align-items: start;
+    }
+    [dir="rtl"] .reg-plan-inner { padding: 18px 24px 18px 20px; }
+
+    .reg-plan-left {}
+    .reg-plan-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+    [dir="rtl"] .reg-plan-right { align-items: flex-start; }
+
+    /* Name row */
+    .reg-plan-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .reg-plan-icon {
+      width: 28px; height: 28px;
+      border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.78rem;
+      flex-shrink: 0;
+      background: var(--pg-surface-2);
+      color: var(--pg-text-muted);
+      border: 1px solid var(--pg-border-faint);
+      transition: all var(--pg-ease);
+    }
+    .reg-plan-card.selected .reg-plan-icon {
+      background: var(--pg-primary-subtle);
+      color: var(--pg-primary-light);
+      border-color: var(--pg-border);
+    }
+    .reg-plan-name { font-weight: 700; color: #fff; font-size: 1rem; }
+    .reg-plan-desc { font-size: 0.78rem; color: var(--pg-text-faint); line-height: 1.5; margin-bottom: 10px; }
+
+    /* Feature pills */
+    .reg-plan-features {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .reg-plan-feat {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.7rem;
+      color: var(--pg-text-faint);
+      background: var(--pg-surface-2);
+      border: 1px solid var(--pg-border-faint);
+      border-radius: var(--pg-radius-pill);
+      padding: 2px 8px;
+      transition: all var(--pg-ease);
+    }
+    .reg-plan-card.selected .reg-plan-feat {
+      background: var(--pg-primary-subtle);
+      border-color: rgba(13,148,136,0.2);
+      color: var(--pg-primary-light);
+    }
+    .reg-plan-feat i { font-size: 0.6rem; }
+
+    /* Price */
+    .reg-plan-price-wrap { text-align: end; }
+    [dir="rtl"] .reg-plan-price-wrap { text-align: start; }
+    .reg-plan-amount {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1;
+    }
+    .reg-plan-card.selected .reg-plan-amount { color: var(--pg-primary-light); }
+    .reg-plan-currency {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--pg-text-muted);
+      vertical-align: super;
+      margin-inline-end: 2px;
+    }
+    .reg-plan-cycle {
+      font-size: 0.72rem;
+      color: var(--pg-text-faint);
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    /* Check circle */
+    .reg-plan-check {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      border: 2px solid var(--pg-border-faint);
+      display: flex; align-items: center; justify-content: center;
+      color: transparent;
+      font-size: 0.6rem;
+      transition: all var(--pg-ease);
+      margin-top: 4px;
+      flex-shrink: 0;
+    }
+    .reg-plan-card.selected .reg-plan-check {
+      background: var(--pg-primary);
+      border-color: var(--pg-primary);
+      color: #fff;
+    }
+
+    /* Summary card */
+    .plan-summary {
+      background: var(--pg-surface);
+      border: 1px solid var(--pg-border-faint);
+      border-radius: var(--pg-radius-lg);
+      padding: 14px 18px;
+      margin-top: 12px;
+      font-size: 0.82rem;
+    }
+    .plan-summary-title {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--pg-text-faint);
+      margin-bottom: 10px;
+    }
+    .plan-include-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .plan-include-list li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--pg-text-muted);
+      font-size: 0.82rem;
+    }
+    .plan-include-list li i {
+      color: var(--pg-primary-light);
+      width: 14px;
+      font-size: 0.7rem;
+      flex-shrink: 0;
+    }
+
+    /* ── Right: Form ────────────────────────────────────────── */
+    .form-col { position: sticky; top: 80px; }
+    .form-card {
+      background: var(--pg-surface);
+      border: 1px solid var(--pg-border-faint);
+      border-radius: var(--pg-radius-xl);
+      padding: 32px;
+    }
+    .form-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+    .form-sub { font-size: 0.82rem; color: var(--pg-text-muted); margin-bottom: 28px; }
+
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-field { margin-bottom: 16px; }
+    .form-field:last-child { margin-bottom: 0; }
+
+    .errors-box {
+      background: var(--pg-danger-subtle);
+      border: 1px solid rgba(239,68,68,0.25);
+      border-radius: var(--pg-radius-md);
+      padding: 14px 16px;
+      margin-bottom: 20px;
+    }
+    .errors-box ul { margin: 0; padding: 0 0 0 18px; }
+    [dir="rtl"] .errors-box ul { padding: 0 18px 0 0; }
+    .errors-box li { font-size: 0.84rem; color: #f87171; margin-bottom: 3px; }
+
+    .warn-box {
+      background: var(--pg-warning-subtle);
+      border: 1px solid rgba(249,115,22,0.25);
+      border-radius: var(--pg-radius-md);
+      padding: 12px 16px;
+      font-size: 0.82rem;
+      color: #fb923c;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .action-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 24px;
+    }
+
+    .flag-emoji { font-size: 1rem; }
+
+    @media (max-width: 768px) {
+      .reg-wrap { grid-template-columns: 1fr; }
+      .form-col { position: static; }
+      .form-grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Navbar ────────────────────────────────────────────────────── -->
+<nav class="pg-navbar" role="navigation">
+  <a href="/" class="pg-navbar-brand">
+    <img src="{{ url_for('static', filename='img/logo.svg') }}" width="26" height="26" alt="PulseGuard">
+    <span class="brand-name">PulseGuard<span class="brand-dot">.</span></span>
+  </a>
+  <div style="margin-inline-start:auto;display:flex;align-items:center;gap:8px;">
+    <button class="pg-theme-btn" title="Toggle theme"><i class="fas fa-sun"></i></button>
+    <button class="pg-btn pg-btn-ghost pg-btn-sm pg-lang-btn">عربي</button>
+    <a href="/" class="pg-btn pg-btn-ghost pg-btn-sm"><i class="fas fa-arrow-left"></i> <span data-i18n="nav_home">Home</span></a>
+  </div>
+</nav>
+
+<!-- ── Page header ───────────────────────────────────────────────── -->
+<div style="text-align:center;padding:32px 24px 0;">
+  <h1 style="font-size:1.7rem;color:#fff;margin-bottom:6px;" data-i18n="reg_title">Subscribe to PulseGuard</h1>
+  <p style="color:var(--pg-text-muted);font-size:0.9rem;" data-i18n="reg_sub">Protect your organization with AI-powered intrusion detection.</p>
+</div>
+
+<div class="reg-wrap">
+  <!-- ── Plan selector ─────────────────────────────────────────── -->
+  <div class="plan-col">
+    <div class="col-title" data-i18n="reg_plan">Select Plan</div>
+
+    {% set plan_meta = {
+      'STARTER_MONTHLY':  {'icon': 'fa-school',    'popular': false, 'feats': ['Up to 50 devices', 'Email alerts', 'Standard support']},
+      'BUSINESS_MONTHLY': {'icon': 'fa-building',  'popular': true,  'feats': ['Up to 500 devices', 'Priority support', 'Custom rules']},
+      'ENTERPRISE_YEARLY':{'icon': 'fa-city',      'popular': false, 'feats': ['Unlimited devices', 'Dedicated onboarding', 'SLA guarantee']}
+    } %}
+
+    {% for code, plan in plans.items() %}
+    {% set meta = plan_meta.get(code, {'icon': 'fa-shield-halved', 'popular': false, 'feats': []}) %}
+    <label class="reg-plan-card {% if form_data.get('plan_code') == code %}selected{% endif %} {% if meta.popular %}featured-plan{% endif %}"
+           for="plan_{{ code }}" onclick="selectPlan(this)">
+      <input type="radio" id="plan_{{ code }}" name="_plan_ui" value="{{ code }}"
+             {% if form_data.get('plan_code') == code %}checked{% endif %}>
+
+      {% if meta.popular %}
+      <span class="reg-plan-badge">⭐ Most Popular</span>
+      {% endif %}
+
+      <div class="reg-plan-inner">
+        <!-- Left: name + desc + features -->
+        <div class="reg-plan-left">
+          <div class="reg-plan-name-row">
+            <span class="reg-plan-icon"><i class="fas {{ meta.icon }}"></i></span>
+            <span class="reg-plan-name">{{ plan.name }}</span>
+          </div>
+          <div class="reg-plan-desc">{{ plan.description }}</div>
+          <div class="reg-plan-features">
+            {% for feat in meta.feats %}
+            <span class="reg-plan-feat"><i class="fas fa-check"></i>{{ feat }}</span>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Right: price + check -->
+        <div class="reg-plan-right">
+          <div class="reg-plan-price-wrap">
+            <div class="reg-plan-amount">
+              <span class="reg-plan-currency">EGP</span>{{ "{:,}".format(plan.price_egp) }}
+            </div>
+            <div class="reg-plan-cycle">
+              / {{ 'month' if plan.billing_cycle == 'monthly' else 'year' }}
+            </div>
+          </div>
+          <span class="reg-plan-check"><i class="fas fa-check"></i></span>
+        </div>
+      </div>
+    </label>
+    {% endfor %}
+
+    <!-- Included in all plans -->
+    <div class="plan-summary">
+      <div class="plan-summary-title">All plans include</div>
+      <ul class="plan-include-list">
+        <li><i class="fas fa-check-circle"></i> Full AI + rule-based detection</li>
+        <li><i class="fas fa-check-circle"></i> Real-time alert console</li>
+        <li><i class="fas fa-check-circle"></i> Analytics dashboard</li>
+        <li><i class="fas fa-check-circle"></i> mitmproxy integration</li>
+        <li><i class="fas fa-check-circle"></i> Retrain model on demand</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ── Registration form ──────────────────────────────────────── -->
+  <div class="form-col">
+    <div class="form-card">
+      <div class="form-title" data-i18n="reg_info">Your Details</div>
+      <div class="form-sub">Fill in your organization info to complete your subscription request.</div>
+
+      {% if errors %}
+      <div class="errors-box">
+        <ul>
+          {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if warn_message %}
+      <div class="warn-box">
+        <i class="fas fa-exclamation-triangle" style="margin-top:1px;"></i>
+        <span>{{ warn_message }}</span>
+      </div>
+      {% endif %}
+
+      <!-- Hidden plan input synced from selector -->
+      <input type="hidden" id="plan_code_hidden" name="_plan_sync" value="{{ form_data.get('plan_code', '') }}">
+
+      <!-- Full Name & Email -->
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label class="pg-label" for="full_name" data-i18n="reg_name">Full Name</label>
+          <div class="pg-input-group">
+            <i class="fas fa-user pg-input-icon"></i>
+            <input class="pg-input" id="full_name" name="full_name" type="text" required
+                   placeholder="Ahmed Hassan"
+                   value="{{ form_data.get('full_name', '') }}">
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="pg-label" for="email" data-i18n="reg_email">Email Address</label>
+          <div class="pg-input-group">
+            <i class="fas fa-envelope pg-input-icon"></i>
+            <input class="pg-input" id="email" name="email" type="email" required
+                   placeholder="ahmed@company.com"
+                   value="{{ form_data.get('email', '') }}">
+          </div>
+        </div>
+      </div>
+
+      <!-- Phone -->
+      <div class="form-field">
+        <label class="pg-label" for="phone" data-i18n="reg_phone">Phone Number</label>
+        <div class="pg-input-group">
+          <i class="fas fa-phone pg-input-icon"></i>
+          <input class="pg-input" id="phone" name="phone" type="tel" required
+                 placeholder="+20 10 0000 0000"
+                 value="{{ form_data.get('phone', '') }}">
+        </div>
+      </div>
+
+      <!-- Company -->
+      <div class="form-field">
+        <label class="pg-label" for="company_name" data-i18n="reg_company">Company / Organization</label>
+        <div class="pg-input-group">
+          <i class="fas fa-building pg-input-icon"></i>
+          <input class="pg-input" id="company_name" name="company_name" type="text" required
+                 placeholder="Acme Corp"
+                 value="{{ form_data.get('company_name', '') }}">
+        </div>
+      </div>
+
+      <!-- Company type & Country -->
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label class="pg-label" for="company_type" data-i18n="reg_type">Organization Type</label>
+          <select class="pg-input pg-select" id="company_type" name="company_type" required>
+            <option value="">— Select —</option>
+            {% for t in company_types %}
+            <option value="{{ t }}" {% if form_data.get('company_type') == t %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="pg-label" for="country" data-i18n="reg_country">Country</label>
+          <select class="pg-input pg-select" id="country" name="country" required>
+            <option value="">— Select —</option>
+            {% for opt in country_options %}
+            <option value="{{ opt.name }}" {% if form_data.get('country') == opt.name %}selected{% endif %}>
+              {{ opt.flag }} {{ opt.name }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <hr class="pg-divider">
+
+      <!-- Action buttons -->
+      {% set default_plan = plans.keys() | list | first %}
+      <div class="action-row">
+        {% if stripe_enabled %}
+        <form method="POST" action="/api/payments/create-checkout" id="checkout-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="plan_code" id="stripe_plan_code" value="{{ form_data.get('plan_code', default_plan) }}">
+          <input type="hidden" name="full_name"     id="s_full_name">
+          <input type="hidden" name="email"         id="s_email">
+          <input type="hidden" name="phone"         id="s_phone">
+          <input type="hidden" name="company_name"  id="s_company_name">
+          <input type="hidden" name="company_type"  id="s_company_type">
+          <input type="hidden" name="country"       id="s_country">
+          <button type="submit" class="pg-btn pg-btn-accent" style="width:100%;justify-content:center;" onclick="return syncStripeForm()">
+            <i class="fas fa-credit-card"></i>
+            <span data-i18n="reg_pay">Pay with Stripe</span>
+          </button>
+        </form>
+        {% endif %}
+
+        <form method="POST" action="/api/reservations/create" id="reserve-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="plan_code" id="reserve_plan_code" value="{{ form_data.get('plan_code', default_plan) }}">
+          <input type="hidden" name="full_name"     id="r_full_name">
+          <input type="hidden" name="email"         id="r_email">
+          <input type="hidden" name="phone"         id="r_phone">
+          <input type="hidden" name="company_name"  id="r_company_name">
+          <input type="hidden" name="company_type"  id="r_company_type">
+          <input type="hidden" name="country"       id="r_country">
+          <button type="submit" class="pg-btn pg-btn-ghost" style="width:100%;justify-content:center;" onclick="return syncReserveForm()">
+            <i class="fas fa-calendar-check"></i>
+            <span data-i18n="reg_reserve">Reserve — Contact for Payment</span>
+          </button>
+        </form>
+      </div>
+
+      <p style="font-size:0.75rem;color:var(--pg-text-faint);text-align:center;margin-top:14px;">
+        <i class="fas fa-lock" style="margin-inline-end:4px;"></i>
+        Your data is encrypted and never shared.
+      </p>
+    </div>
+  </div>
+</div>
+
+<div id="pg-toast-container"></div>
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+<script>
+  /* ── Plan selector UI ───────────────────────────────────────── */
+  const planKeys = {{ plans.keys() | list | tojson }};
+  let selectedPlan = '{{ form_data.get("plan_code", "") }}' || planKeys[0];
+
+  function selectPlan(card) {
+    document.querySelectorAll('.reg-plan-card').forEach(c => c.classList.remove('selected'));
+    card.classList.add('selected');
+    const radio = card.querySelector('input[type="radio"]');
+    if (radio) selectedPlan = radio.value;
+    document.getElementById('plan_code_hidden').value = selectedPlan;
+    // Keep both form hidden inputs in sync immediately
+    const s = document.getElementById('stripe_plan_code');
+    const r = document.getElementById('reserve_plan_code');
+    if (s) s.value = selectedPlan;
+    if (r) r.value = selectedPlan;
+  }
+
+  /* Auto-select first plan if none selected */
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!document.querySelector('.reg-plan-card.selected')) {
+      const first = document.querySelector('.reg-plan-card');
+      if (first) selectPlan(first);
+    }
+  });
+
+  /* ── Form sync helpers ──────────────────────────────────────── */
+  function gatherFields() {
+    return {
+      full_name:    document.getElementById('full_name').value,
+      email:        document.getElementById('email').value,
+      phone:        document.getElementById('phone').value,
+      company_name: document.getElementById('company_name').value,
+      company_type: document.getElementById('company_type').value,
+      country:      document.getElementById('country').value,
+    };
+  }
+
+  function validate() {
+    const f = gatherFields();
+    if (!f.full_name || !f.email || !f.phone || !f.company_name || !f.company_type || !f.country) {
+      PG.toast('error', 'Missing fields', 'Please fill in all required fields.');
+      return false;
+    }
+    if (!selectedPlan) {
+      PG.toast('error', 'No plan selected', 'Please select a subscription plan.');
+      return false;
+    }
+    return true;
+  }
+
+  function syncStripeForm() {
+    if (!validate()) return false;
+    const f = gatherFields();
+    document.getElementById('stripe_plan_code').value = selectedPlan;
+    Object.keys(f).forEach(k => { const el = document.getElementById('s_' + k); if (el) el.value = f[k]; });
+    return true;
+  }
+
+  function syncReserveForm() {
+    if (!validate()) return false;
+    const f = gatherFields();
+    document.getElementById('reserve_plan_code').value = selectedPlan;
+    Object.keys(f).forEach(k => { const el = document.getElementById('r_' + k); if (el) el.value = f[k]; });
+    return true;
+  }
+</script>
+</body>
+</html>

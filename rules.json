@@ -1,0 +1,120 @@
+[
+	{
+		"url":"script",
+		"alert":"[!] Script tag found in url!"
+	},
+	{
+		"url":"UNION",
+		"alert":"[!] UNION operator found in url!"
+	},
+	{
+		"url":"' OR '1'='1",
+		"alert":"[!] SQL Injection detected: OR condition found in url!"
+	},
+	{
+		"url":"' OR '1",
+		"alert":"[!] SQL Injection detected: OR condition found in url!"
+	},
+	{
+		"url":"DROP TABLE",
+		"alert":"[!] SQL Injection detected: DROP TABLE statement found!"
+	},
+	{
+		"url":"INSERT INTO",
+		"alert":"[!] SQL Injection detected: INSERT statement found!"
+	},
+	{
+		"url":"'--",
+		"alert":"[!] SQL Injection detected: Comment injection found!"
+	},
+	{
+		"url":"AND SLEEP",
+		"alert":"[!] SQL Injection detected: Time-based blind SQL injection!"
+	},
+	{
+		"url":"AND 1=1",
+		"alert":"[!] SQL Injection detected: Boolean-based SQL injection!"
+	},
+	{
+		"url":"UPDATE",
+		"alert":"[!] SQL Injection detected: UPDATE statement found!"
+	},
+	{
+		"url":"DELETE FROM",
+		"alert":"[!] SQL Injection detected: DELETE statement found!"
+	},
+	{
+		"url":"SELECT *",
+		"alert":"[!] SQL Injection detected: SELECT statement found!"
+	},
+	{
+		"url":"onerror=",
+		"alert":"[!] XSS Attack detected: JavaScript event handler found!"
+	},
+	{
+		"url":"<img",
+		"alert":"[!] XSS Attack detected: Suspicious img tag found!"
+	},
+	{
+		"url":"<svg>",
+		"alert":"[!] XSS Attack detected: SVG tag found!"
+	},
+	{
+		"url":"PHNjcmlwdA",
+		"alert":"[!] XSS Attack detected: Base64 encoded script found!"
+	},
+	{
+		"url":"ls ",
+		"alert":"[!] Command Injection detected: Linux command found!"
+	},
+	{
+		"url":"dir ",
+		"alert":"[!] Command Injection detected: Windows command found!"
+	},
+	{
+		"url":"../",
+		"alert":"[!] Path Traversal detected: Directory traversal pattern found!"
+	},
+	{
+		"url":"..\\",
+		"alert":"[!] Path Traversal detected: Windows directory traversal pattern found!"
+	},
+	{
+		"url":"/etc/passwd",
+		"alert":"[!] Path Traversal detected: Attempt to access system file!"
+	},
+	{
+		"url":"system32",
+		"alert":"[!] Path Traversal detected: Attempt to access Windows system directory!"
+	},
+	{
+		"url":"*)(uid=*",
+		"alert":"[!] LDAP Injection detected: LDAP injection pattern found!"
+	},
+	{
+		"url":"<?xml",
+		"alert":"[!] XML Injection detected: XML content found in request!"
+	},
+	{
+		"url":"<!--#exec",
+		"alert":"[!] SSI Injection detected: Server-Side Include injection found!"
+	},
+	{
+		"content":"<script>",
+		"alert":"[!] Possible XSS Attack."
+	},
+	{
+		"content":"<svg>",
+		"alert":"[!] XSS Attack detected: SVG with potential script in content!"
+	},
+	{
+		"content":"<?xml",
+		"alert":"[!] XML Injection detected: XML content in POST body!"
+	},
+	{
+		"headers":{
+			"Host":"localhost"
+		},
+		"alert":"Test HEADER"
+	}
+]

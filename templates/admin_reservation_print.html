@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseGuard — Invoice {{ reservation.reservation_number }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { padding: 32px; max-width: 680px; margin: 0 auto; }
+
+    .invoice-card {
+      background: var(--pg-surface);
+      border: 1px solid var(--pg-border-faint);
+      border-radius: var(--pg-radius-xl);
+      overflow: hidden;
+    }
+
+    /* Top gradient bar */
+    .invoice-top-bar {
+      height: 5px;
+      background: linear-gradient(90deg, var(--pg-primary), var(--pg-accent));
+    }
+
+    .invoice-header {
+      padding: 32px 36px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--pg-border-faint);
+      gap: 20px;
+    }
+    .invoice-brand { display: flex; align-items: center; gap: 10px; }
+    .invoice-brand img { width: 36px; height: 36px; }
+    .invoice-brand-name { font-size: 1.1rem; font-weight: 800; color: #fff; }
+    .invoice-brand-name .dot { color: var(--pg-accent); }
+    .invoice-brand-sub { font-size: 0.75rem; color: var(--pg-text-faint); margin-top: 2px; }
+
+    .invoice-meta { text-align: end; }
+    .invoice-number { font-family: var(--pg-font-mono); font-size: 0.9rem; font-weight: 700; color: var(--pg-primary-light); }
+    .invoice-date { font-size: 0.78rem; color: var(--pg-text-muted); margin-top: 4px; }
+
+    .invoice-body { padding: 32px 36px; }
+
+    /* Two column grid */
+    .invoice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-bottom: 32px; }
+    .invoice-section-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--pg-text-faint);
+      margin-bottom: 14px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--pg-border-faint);
+    }
+    .invoice-row { display: flex; flex-direction: column; margin-bottom: 10px; }
+    .invoice-label { font-size: 0.72rem; color: var(--pg-text-faint); margin-bottom: 2px; }
+    .invoice-val { font-size: 0.9rem; color: var(--pg-text); font-weight: 500; }
+
+    /* Line items */
+    .line-items { border: 1px solid var(--pg-border-faint); border-radius: var(--pg-radius-md); overflow: hidden; margin-bottom: 24px; }
+    .line-header {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      padding: 10px 16px;
+      background: var(--pg-surface-2);
+      border-bottom: 1px solid var(--pg-border-faint);
+    }
+    .line-header span { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--pg-text-faint); }
+    .line-item {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      padding: 14px 16px;
+      gap: 16px;
+      align-items: center;
+    }
+    .line-name { font-size: 0.9rem; color: #fff; font-weight: 600; }
+    .line-cycle { font-size: 0.78rem; color: var(--pg-text-muted); }
+    .line-qty  { font-size: 0.88rem; color: var(--pg-text-muted); text-align: end; }
+    .line-total { font-size: 1rem; font-weight: 700; color: #fff; text-align: end; }
+
+    /* Total row */
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 0;
+      border-top: 2px solid var(--pg-primary);
+    }
+    .total-label { font-size: 0.9rem; font-weight: 700; color: var(--pg-text-muted); }
+    .total-amount { font-size: 1.5rem; font-weight: 800; color: #fff; }
+    .total-currency { font-size: 0.9rem; color: var(--pg-text-muted); margin-inline-end: 6px; }
+
+    /* Status */
+    .status-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 14px; border-radius: var(--pg-radius-pill);
+      font-size: 0.8rem; font-weight: 700;
+    }
+    .status-paid    { background: var(--pg-success-subtle); color: #34d399; border: 1px solid rgba(16,185,129,0.25); }
+    .status-pending { background: var(--pg-warning-subtle); color: #fb923c; border: 1px solid rgba(249,115,22,0.25); }
+
+    /* Footer */
+    .invoice-footer {
+      padding: 20px 36px;
+      border-top: 1px solid var(--pg-border-faint);
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--pg-text-faint);
+    }
+
+    /* Print-only actions bar */
+    .no-print { margin-bottom: 20px; display: flex; gap: 10px; }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white; color: #111; padding: 0; max-width: 100%; }
+      .invoice-card { border: none; border-radius: 0; background: white; }
+      .invoice-top-bar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      :root {
+        --pg-surface: white;
+        --pg-surface-2: #f8fafc;
+        --pg-text: #111;
+        --pg-text-muted: #555;
+        --pg-text-faint: #888;
+        --pg-border-faint: #e2e8f0;
+        --pg-primary-light: #0d9488;
+        --pg-primary-subtle: rgba(13,148,136,0.08);
+      }
+    }
+  </style>
+</head>
+<body>
+
+<!-- No-print action bar -->
+<div class="no-print">
+  <a href="/admin/requests" class="pg-btn pg-btn-ghost pg-btn-sm"><i class="fas fa-arrow-left"></i> Back</a>
+  <button class="pg-btn pg-btn-primary pg-btn-sm" onclick="window.print()"><i class="fas fa-print"></i> Print / Save PDF</button>
+  <button class="pg-theme-btn" title="Toggle theme" style="margin-inline-start:auto;"><i class="fas fa-sun"></i></button>
+</div>
+
+<div class="invoice-card">
+  <div class="invoice-top-bar"></div>
+
+  <!-- Header -->
+  <div class="invoice-header">
+    <div>
+      <div class="invoice-brand">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="PulseGuard">
+        <div>
+          <div class="invoice-brand-name">PulseGuard<span class="dot">.</span></div>
+          <div class="invoice-brand-sub">AI-Powered Intrusion Detection</div>
+        </div>
+      </div>
+    </div>
+    <div class="invoice-meta">
+      <div class="invoice-number">{{ reservation.reservation_number }}</div>
+      <div class="invoice-date">Issued: {{ reservation.created_at_readable }}</div>
+      <div style="margin-top:8px;">
+        {% if reservation.status == 'paid' %}
+        <span class="status-chip status-paid"><i class="fas fa-check-circle"></i> Paid</span>
+        {% else %}
+        <span class="status-chip status-pending"><i class="fas fa-hourglass-half"></i> Pending</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div class="invoice-body">
+
+    <!-- Client + Subscription info -->
+    <div class="invoice-grid">
+      <div>
+        <div class="invoice-section-title">Bill To</div>
+        <div class="invoice-row">
+          <div class="invoice-label">Full Name</div>
+          <div class="invoice-val">{{ reservation.full_name }}</div>
+        </div>
+        <div class="invoice-row">
+          <div class="invoice-label">Email</div>
+          <div class="invoice-val">{{ reservation.email }}</div>
+        </div>
+        <div class="invoice-row">
+          <div class="invoice-label">Phone</div>
+          <div class="invoice-val">{{ reservation.phone }}</div>
+        </div>
+        <div class="invoice-row">
+          <div class="invoice-label">Country</div>
+          <div class="invoice-val">{{ reservation.country }}</div>
+        </div>
+      </div>
+      <div>
+        <div class="invoice-section-title">Organization</div>
+        <div class="invoice-row">
+          <div class="invoice-label">Company</div>
+          <div class="invoice-val">{{ reservation.company_name }}</div>
+        </div>
+        <div class="invoice-row">
+          <div class="invoice-label">Type</div>
+          <div class="invoice-val">{{ reservation.company_type }}</div>
+        </div>
+        <div class="invoice-row">
+          <div class="invoice-label">Plan</div>
+          <div class="invoice-val">{{ reservation.plan_name }} ({{ reservation.billing_cycle }})</div>
+        </div>
+        {% if reservation.stripe_payment_intent %}
+        <div class="invoice-row">
+          <div class="invoice-label">Payment Ref</div>
+          <div class="invoice-val" style="font-family:var(--pg-font-mono);font-size:0.78rem;">{{ reservation.stripe_payment_intent }}</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Line items -->
+    <div class="line-items">
+      <div class="line-header">
+        <span>Description</span>
+        <span>Qty</span>
+        <span>Total</span>
+      </div>
+      <div class="line-item">
+        <div>
+          <div class="line-name">PulseGuard {{ reservation.plan_name }} Plan</div>
+          <div class="line-cycle">{{ reservation.billing_cycle | title }} subscription · AI-powered IDS</div>
+        </div>
+        <div class="line-qty">1</div>
+        <div class="line-total">EGP {{ "{:,}".format(reservation.plan_price_egp) }}</div>
+      </div>
+    </div>
+
+    <!-- Total -->
+    <div class="total-row">
+      <span class="total-label">Total Due</span>
+      <span>
+        <span class="total-currency">EGP</span>
+        <span class="total-amount">{{ "{:,}".format(reservation.plan_price_egp) }}</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="invoice-footer">
+    Thank you for choosing PulseGuard. For inquiries, please reference reservation <strong>{{ reservation.reservation_number }}</strong>.
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</body>
+</html>

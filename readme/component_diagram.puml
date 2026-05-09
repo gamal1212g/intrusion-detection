@@ -1,0 +1,92 @@
+@startuml Component Diagram
+
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam componentStyle rectangle
+
+title Component Architecture
+
+package "External Components" {
+    [Web Server] as WebServer
+    [HTTP Client] as HTTPClient
+}
+
+package "Proxy Component" {
+    component [MITMProxy Script\nmitm.py] as MITMComponent {
+        interface "request(flow)" as RequestInterface
+        interface "done()" as DoneInterface
+    }
+}
+
+package "Backend Components" {
+    component [Flask Application\napp.py] as FlaskComponent {
+        interface "check_alert(data)" as CheckAlert
+        interface "predict(url)" as Predict
+        interface "handle_request(data)" as HandleRequest
+        interface "handle_train(data)" as HandleTrain
+    }
+    
+    component [Training Module\ntrain.py] as TrainComponent {
+        interface "train_model(good, bad)" as TrainModel
+    }
+}
+
+package "Detection Components" {
+    component [Rule Engine] as RuleEngine {
+        interface "match_rule(data, rule)" as MatchRule
+    }
+    
+    component [AI Engine] as AIEngine {
+        interface "load_model()" as LoadModel
+        interface "vectorize(url)" as Vectorize
+        interface "classify(vector)" as Classify
+    }
+}
+
+package "Data Components" {
+    database "Rules Database\nrules.json" as RulesDB
+    database "Model Database\nmodel.joblib" as ModelDB
+    database "Log Database\nalert.log" as LogDB
+}
+
+package "Frontend Components" {
+    component [Web Interface\nindex.html] as WebComponent {
+        interface "display_alert(data)" as DisplayAlert
+        interface "update_logs()" as UpdateLogs
+        interface "train_model()" as TrainUI
+    }
+}
+
+package "Communication" {
+    component [SocketIO Server] as SocketIOServer
+    component [SocketIO Client] as SocketIOClient
+}
+
+' Relationships
+HTTPClient --> WebServer
+WebServer --> MITMComponent : Proxies Requests
+MITMComponent --> SocketIOClient : Emits 'request'
+SocketIOClient --> SocketIOServer : SocketIO Connection
+SocketIOServer --> FlaskComponent : Receives Events
+
+FlaskComponent --> RuleEngine : Uses
+FlaskComponent --> AIEngine : Uses
+FlaskComponent --> TrainComponent : Uses
+
+RuleEngine --> RulesDB : Reads
+AIEngine --> ModelDB : Loads
+FlaskComponent --> LogDB : Writes
+
+SocketIOServer --> WebComponent : Sends Alerts
+WebComponent --> SocketIOClient : Receives Updates
+
+' Styling
+MITMComponent -[#blue]->
+FlaskComponent -[#green]->
+RuleEngine -[#red]->
+AIEngine -[#orange]->
+WebComponent -[#purple]->
+
+@enduml
+
+

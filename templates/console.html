@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseGuard — Live Console</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    /* ── App shell ──────────────────────────────────────────── */
+    body { overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
+    .console-shell { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── Sidebar: override height for full viewport ─────────── */
+    .pg-sidebar { height: 100vh; }
+
+    /* ── Main area ──────────────────────────────────────────── */
+    .console-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Top bar ────────────────────────────────────────────── */
+    .console-topbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--pg-border-faint);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+      background: var(--pg-surface);
+    }
+    .console-topbar .search-wrap {
+      flex: 1;
+      min-width: 160px;
+      max-width: 320px;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; flex-wrap: wrap; }
+
+    /* ── Category filter chips ──────────────────────────────── */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 20px;
+      border-bottom: 1px solid var(--pg-border-faint);
+      overflow-x: auto;
+      flex-shrink: 0;
+      scrollbar-width: none;
+    }
+    .filter-bar::-webkit-scrollbar { display: none; }
+
+    /* ── Alert stream ────────────────────────────────────────── */
+    .console-stream {
+      flex: 1;
+      overflow-y: auto;
+      position: relative;
+    }
+    #alert-list { list-style: none; }
+    #alert-list:empty + .pg-empty { display: flex; }
+
+    /* ── Alert item ─────────────────────────────────────────── */
+    .alert-row {
+      display: grid;
+      grid-template-columns: 80px 90px 130px 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 20px;
+      border-bottom: 1px solid var(--pg-border-faint);
+      transition: background var(--pg-ease);
+      animation: alert-in 0.2s ease-out;
+      font-size: 0.84rem;
+    }
+    @keyframes alert-in {
+      from { opacity: 0; transform: translateY(-4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .alert-row:hover { background: var(--pg-surface-2); }
+    .alert-time { font-family: var(--pg-font-mono); font-size: 0.72rem; color: var(--pg-text-faint); }
+    .alert-method {
+      font-family: var(--pg-font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: var(--pg-radius-sm);
+      background: var(--pg-surface-2);
+      color: var(--pg-text-muted);
+      display: inline-block;
+    }
+    .alert-msg { color: var(--pg-text); line-height: 1.4; }
+    .alert-url {
+      font-family: var(--pg-font-mono);
+      font-size: 0.73rem;
+      color: var(--pg-primary-light);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 380px;
+    }
+    .alert-url a { color: inherit; }
+    .alert-url a:hover { color: #fff; }
+
+    /* Stream header row */
+    .stream-header {
+      display: grid;
+      grid-template-columns: 80px 90px 130px 1fr auto;
+      gap: 12px;
+      padding: 8px 20px;
+      border-bottom: 1px solid var(--pg-border-faint);
+      background: var(--pg-surface);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .stream-header span {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--pg-text-faint);
+    }
+
+    /* ── Right panel: stats + train ─────────────────────────── */
+    .console-panel {
+      width: 280px;
+      flex-shrink: 0;
+      border-inline-start: 1px solid var(--pg-border-faint);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: var(--pg-surface);
+    }
+    .panel-section { padding: 16px; border-bottom: 1px solid var(--pg-border-faint); }
+    .panel-section-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--pg-text-faint);
+      margin-bottom: 12px;
+    }
+    .stat-mini { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .stat-mini-label { font-size: 0.82rem; color: var(--pg-text-muted); }
+    .stat-mini-val { font-size: 1rem; font-weight: 700; color: #fff; }
+    .stat-mini:last-child { margin-bottom: 0; }
+
+    /* Cat breakdown bars */
+    .cat-bar-item { margin-bottom: 8px; }
+    .cat-bar-label { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--pg-text-muted); margin-bottom: 4px; }
+    .cat-bar-track { height: 4px; background: var(--pg-surface-3); border-radius: 2px; overflow: hidden; }
+    .cat-bar-fill { height: 100%; border-radius: 2px; background: var(--pg-primary); transition: width 0.5s ease; }
+
+    /* Train form */
+    .train-log {
+      background: var(--pg-surface-2);
+      border-radius: var(--pg-radius-md);
+      padding: 10px;
+      font-family: var(--pg-font-mono);
+      font-size: 0.75rem;
+      color: var(--pg-primary-light);
+      min-height: 60px;
+      max-height: 120px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* ── Connection indicator ───────────────────────────────── */
+    .conn-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--pg-radius-pill);
+      font-size: 0.73rem;
+      font-weight: 600;
+    }
+    .conn-badge.connected    { background: var(--pg-success-subtle); color: #34d399; border: 1px solid rgba(16,185,129,0.2); }
+    .conn-badge.disconnected { background: var(--pg-danger-subtle);  color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
+    .conn-badge.connecting   { background: var(--pg-warning-subtle); color: #fb923c; border: 1px solid rgba(249,115,22,0.2); }
+    .conn-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .conn-badge.connected .conn-dot { animation: pg-pulse 1.5s infinite; }
+
+    /* ── Keyboard shortcuts hint ────────────────────────────── */
+    .shortcuts-bar {
+      padding: 6px 20px;
+      font-size: 0.72rem;
+      color: var(--pg-text-faint);
+      border-top: 1px solid var(--pg-border-faint);
+      background: var(--pg-surface);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .shortcut-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .kbd {
+      background: var(--pg-surface-3);
+      border: 1px solid var(--pg-border-faint);
+      border-radius: 3px;
+      padding: 1px 6px;
+      font-family: var(--pg-font-mono);
+      font-size: 0.68rem;
+    }
+
+    /* ── Alert count pill ───────────────────────────────────── */
+    #alert-count-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 20px;
+      border-radius: var(--pg-radius-pill);
+      background: var(--pg-danger-subtle);
+      color: #f87171;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0 6px;
+      border: 1px solid rgba(239,68,68,0.2);
+    }
+
+    @media (max-width: 1024px) {
+      .console-panel { display: none; }
+      .alert-row { grid-template-columns: 80px 90px 1fr auto; }
+      .stream-header { grid-template-columns: 80px 90px 1fr auto; }
+      .alert-url { display: none; }
+    }
+    @media (max-width: 768px) {
+      body { overflow: auto; }
+      .console-shell { flex-direction: column; }
+      .console-stream { max-height: 60vh; }
+      .alert-row { grid-template-columns: 90px 1fr auto; }
+      .stream-header { grid-template-columns: 90px 1fr auto; }
+      .alert-method { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="console-shell">
+
+  <!-- ── Sidebar ──────────────────────────────────────────────── -->
+  <aside class="pg-sidebar">
+    <a href="/" class="pg-sidebar-brand">
+      <img src="{{ url_for('static', filename='img/logo.svg') }}" width="24" height="24" alt="">
+      <span class="brand-name">PulseGuard<span class="brand-dot">.</span></span>
+    </a>
+
+    <ul class="pg-sidebar-nav">
+      <li><a href="/"><i class="fas fa-house"></i><span>Home</span></a></li>
+      <li class="nav-section-label">Monitor</li>
+      <li><a href="/console" class="active"><i class="fas fa-terminal"></i><span data-i18n="nav_console">Console</span></a></li>
+      <li><a href="/dashboard"><i class="fas fa-chart-line"></i><span data-i18n="nav_dashboard">Dashboard</span></a></li>
+      <li class="nav-section-label">Admin</li>
+      <li><a href="/admin/requests"><i class="fas fa-users"></i><span>Subscriptions</span></a></li>
+      <li><a href="/admin/login"><i class="fas fa-lock"></i><span data-i18n="nav_admin">Admin</span></a></li>
+    </ul>
+
+    <div class="pg-sidebar-footer">
+      <button class="pg-theme-btn" style="width:100%;justify-content:center;gap:6px;font-size:0.78rem;" title="Toggle theme">
+        <i class="fas fa-sun"></i><span>Theme</span>
+      </button>
+      <button class="pg-btn pg-btn-ghost pg-btn-sm pg-lang-btn" style="width:100%;"><span>عربي</span></button>
+    </div>
+  </aside>
+
+  <!-- ── Main console area ────────────────────────────────────── -->
+  <div class="console-main">
+
+    <!-- Top bar -->
+    <div class="console-topbar">
+      <button style="display:none;" data-sidebar-toggle class="pg-btn pg-btn-ghost pg-btn-icon pg-btn-sm"><i class="fas fa-bars"></i></button>
+
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:0.9rem;font-weight:700;color:#fff;" data-i18n="console_title">Live Threat Console</span>
+        <span id="conn-status" class="conn-badge connecting">
+          <span class="conn-dot"></span>
+          <span id="conn-label">Connecting…</span>
+        </span>
+        <span id="alert-count-badge">0</span>
+      </div>
+
+      <div class="search-wrap" style="margin-inline-start:auto;">
+        <div class="pg-input-group">
+          <i class="fas fa-magnifying-glass pg-input-icon"></i>
+          <input id="search-input" class="pg-input pg-input--sm" type="text" placeholder="Search alerts… (/)" data-i18n="console_search" style="padding:7px 12px 7px 36px;font-size:0.82rem;">
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="pg-btn pg-btn-ghost pg-btn-sm pg-mute-btn" id="mute-btn">
+          <i class="fas fa-volume-up"></i>
+          <span class="mute-label" data-i18n="console_mute">Mute</span>
+        </button>
+        <button class="pg-btn pg-btn-ghost pg-btn-sm" id="clear-btn">
+          <i class="fas fa-trash"></i>
+          <span data-i18n="console_clear">Clear</span>
+        </button>
+        <button class="pg-btn pg-btn-ghost pg-btn-sm" id="export-btn" title="Export CSV">
+          <i class="fas fa-download"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Category filter chips -->
+    <div class="filter-bar">
+      <span style="font-size:0.72rem;font-weight:700;color:var(--pg-text-faint);white-space:nowrap;padding-inline-end:4px;">Filter:</span>
+      <button class="pg-chip active" data-cat="all" data-i18n="console_filter_all">All Categories</button>
+      <button class="pg-chip" data-cat="SQL Injection">SQL Injection</button>
+      <button class="pg-chip" data-cat="XSS">XSS</button>
+      <button class="pg-chip" data-cat="Command Injection">Command Injection</button>
+      <button class="pg-chip" data-cat="Path Traversal">Path Traversal</button>
+      <button class="pg-chip" data-cat="AI Detection">AI Detection</button>
+      <button class="pg-chip" data-cat="Other">Other</button>
+    </div>
+
+    <!-- Stream header -->
+    <div class="stream-header">
+      <span>Time</span>
+      <span>Method</span>
+      <span>Severity</span>
+      <span>Alert</span>
+      <span>URL</span>
+    </div>
+
+    <!-- Alert list -->
+    <div class="console-stream">
+      <ul id="alert-list"></ul>
+      <div class="pg-empty" id="empty-state" style="display:flex;">
+        <div class="pg-empty-icon"><i class="fas fa-radar"></i></div>
+        <div class="pg-empty-title" data-i18n="console_empty_title">No alerts yet</div>
+        <div class="pg-empty-desc" data-i18n="console_empty_desc">Waiting for traffic — start mitmproxy to begin monitoring.</div>
+      </div>
+    </div>
+
+    <!-- Shortcuts bar -->
+    <div class="shortcuts-bar">
+      <span class="shortcut-key"><kbd class="kbd">/</kbd> Search</span>
+      <span class="shortcut-key"><kbd class="kbd">C</kbd> Clear</span>
+      <span class="shortcut-key"><kbd class="kbd">M</kbd> Mute</span>
+      <span style="margin-inline-start:auto;font-size:0.7rem;" data-i18n="console_shortcuts">Keyboard shortcuts</span>
+    </div>
+  </div>
+
+  <!-- ── Right panel ─────────────────────────────────────────── -->
+  <aside class="console-panel">
+
+    <!-- Live stats -->
+    <div class="panel-section">
+      <div class="panel-section-title">Live Stats</div>
+      <div class="stat-mini">
+        <span class="stat-mini-label">Total alerts</span>
+        <span class="stat-mini-val" id="stat-total">0</span>
+      </div>
+      <div class="stat-mini">
+        <span class="stat-mini-label">This session</span>
+        <span class="stat-mini-val" id="stat-session">0</span>
+      </div>
+      <div class="stat-mini">
+        <span class="stat-mini-label">Critical</span>
+        <span class="stat-mini-val" style="color:#f87171;" id="stat-critical">0</span>
+      </div>
+      <div class="stat-mini">
+        <span class="stat-mini-label">High</span>
+        <span class="stat-mini-val" style="color:#fb923c;" id="stat-high">0</span>
+      </div>
+    </div>
+
+    <!-- Category breakdown -->
+    <div class="panel-section">
+      <div class="panel-section-title">Categories</div>
+      <div id="cat-breakdown"></div>
+    </div>
+
+    <!-- Model retrain -->
+    <div class="panel-section" style="flex:1;">
+      <div class="panel-section-title" data-i18n="console_train_title">Retrain Model</div>
+      <div class="form-field" style="margin-bottom:10px;">
+        <label class="pg-label" style="font-size:0.72rem;" data-i18n="console_good_label">Good queries file path</label>
+        <input class="pg-input" id="good-path" type="text" placeholder="Dataset/goodqueries.txt" style="font-size:0.78rem;padding:7px 10px;">
+      </div>
+      <div class="form-field" style="margin-bottom:12px;">
+        <label class="pg-label" style="font-size:0.72rem;" data-i18n="console_bad_label">Bad queries file path</label>
+        <input class="pg-input" id="bad-path" type="text" placeholder="Dataset/badqueries.txt" style="font-size:0.78rem;padding:7px 10px;">
+      </div>
+      <button class="pg-btn pg-btn-primary" id="train-btn" style="width:100%;justify-content:center;margin-bottom:10px;" onclick="trainModel()">
+        <i class="fas fa-rotate"></i>
+        <span data-i18n="console_train_btn">Start Training</span>
+      </button>
+      <div class="train-log" id="train-log"></div>
+    </div>
+  </aside>
+</div>
+
+<!-- Audio -->
+<audio id="beep-audio" preload="auto">
+  <source src="{{ url_for('static', filename='beep.mp3') }}" type="audio/mpeg">
+  <source src="{{ url_for('static', filename='beep.wav') }}" type="audio/wav">
+</audio>
+
+<div id="pg-toast-container"></div>
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.3.2/socket.io.min.js"></script>
+<script>
+/* ══════════════════════════════════════════════════════
+   PulseGuard — Live Console Logic
+   ══════════════════════════════════════════════════════ */
+
+const socket = io('/web');
+const alertList   = document.getElementById('alert-list');
+const emptyState  = document.getElementById('empty-state');
+const searchInput = document.getElementById('search-input');
+const connBadge   = document.getElementById('conn-status');
+const connLabel   = document.getElementById('conn-label');
+const countBadge  = document.getElementById('alert-count-badge');
+const beep        = document.getElementById('beep-audio');
+const trainLog    = document.getElementById('train-log');
+
+let allAlerts = [];
+let sessionCount = 0;
+let statCounts   = { total: 0, critical: 0, high: 0, medium: 0, low: 0 };
+let catCounts    = {};
+let activeFilter = 'all';
+
+/* ── Connection state ─────────────────────────────────────── */
+function setConnState(state) {
+  connBadge.className = 'conn-badge ' + state;
+  const labels = { connected: 'Connected', disconnected: 'Disconnected', connecting: 'Connecting…' };
+  connLabel.textContent = labels[state] || state;
+}
+
+socket.on('connect',    () => setConnState('connected'));
+socket.on('disconnect', () => setConnState('disconnected'));
+socket.on('connect_error', () => setConnState('disconnected'));
+
+/* ── New alert ────────────────────────────────────────────── */
+socket.on('new_alert', data => {
+  const category = PG.categorizeAlert(data.alert || '');
+  const severity = PG.getSeverity(category);
+  const ts = data.time || Math.floor(Date.now() / 1000);
+  const timeStr = new Date(ts * 1000).toLocaleTimeString([], { hour12: false });
+
+  const entry = {
+    ts, timeStr,
+    method:   data.method   || 'N/A',
+    alert:    data.alert    || '',
+    url:      data.url      || 'N/A',
+    category, severity,
+  };
+  allAlerts.unshift(entry);
+  sessionCount++;
+
+  /* Update stats */
+  statCounts.total++;
+  statCounts[severity.level] = (statCounts[severity.level] || 0) + 1;
+  catCounts[category] = (catCounts[category] || 0) + 1;
+
+  /* Sound */
+  if (!PG.getMuted() && beep) {
+    beep.currentTime = 0;
+    beep.play().catch(() => {});
+  }
+
+  /* Render */
+  updateStats();
+  renderAlerts();
+});
+
+/* ── Training log ─────────────────────────────────────────── */
+socket.on('train_log', data => {
+  if (data.log) {
+    trainLog.textContent += data.log + '\n';
+    trainLog.scrollTop = trainLog.scrollHeight;
+  }
+});
+
+/* ── Render ───────────────────────────────────────────────── */
+function renderAlerts() {
+  const query   = searchInput.value.toLowerCase().trim();
+  const visible = allAlerts.filter(a => {
+    if (activeFilter !== 'all' && a.category !== activeFilter) return false;
+    if (query && !a.alert.toLowerCase().includes(query) && !a.url.toLowerCase().includes(query)) return false;
+    return true;
+  });
+
+  emptyState.style.display = visible.length ? 'none' : 'flex';
+  countBadge.textContent = allAlerts.length;
+
+  alertList.innerHTML = visible.map(a => `
+    <li class="alert-row" data-cat="${a.category}">
+      <span class="alert-time">${a.timeStr}</span>
+      <span class="alert-method">${escHtml(a.method)}</span>
+      <span><span class="pg-badge pg-badge-${a.severity.level}">${a.severity.label}</span> <span class="pg-badge pg-badge-muted" style="font-size:0.66rem;">${escHtml(a.category)}</span></span>
+      <span class="alert-msg">${escHtml(a.alert)}</span>
+      <span class="alert-url"><a href="${escHtml(a.url)}" target="_blank" rel="noopener">${escHtml(a.url)}</a></span>
+    </li>`
+  ).join('');
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ── Stats ────────────────────────────────────────────────── */
+function updateStats() {
+  document.getElementById('stat-total').textContent    = statCounts.total;
+  document.getElementById('stat-session').textContent  = sessionCount;
+  document.getElementById('stat-critical').textContent = statCounts.critical || 0;
+  document.getElementById('stat-high').textContent     = statCounts.high     || 0;
+
+  const total = statCounts.total || 1;
+  const catDiv = document.getElementById('cat-breakdown');
+  const entries = Object.entries(catCounts).sort((a,b) => b[1]-a[1]).slice(0,6);
+  catDiv.innerHTML = entries.map(([cat, cnt]) => `
+    <div class="cat-bar-item">
+      <div class="cat-bar-label"><span>${escHtml(cat)}</span><span>${cnt}</span></div>
+      <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${Math.round(cnt/total*100)}%;"></div></div>
+    </div>`
+  ).join('') || '<span style="font-size:0.78rem;color:var(--pg-text-faint);">No data yet</span>';
+}
+
+/* ── Category filter chips ────────────────────────────────── */
+document.querySelectorAll('.filter-bar .pg-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.filter-bar .pg-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    activeFilter = chip.getAttribute('data-cat');
+    renderAlerts();
+  });
+});
+
+/* ── Search ───────────────────────────────────────────────── */
+searchInput.addEventListener('input', renderAlerts);
+
+/* ── Clear ────────────────────────────────────────────────── */
+document.getElementById('clear-btn').addEventListener('click', () => {
+  allAlerts = [];
+  sessionCount = 0;
+  statCounts = { total: 0, critical: 0, high: 0, medium: 0, low: 0 };
+  catCounts = {};
+  updateStats();
+  renderAlerts();
+  PG.toast('info', 'Cleared', 'Alert log cleared.');
+});
+
+/* ── Export ───────────────────────────────────────────────── */
+document.getElementById('export-btn').addEventListener('click', () => {
+  PG.exportCSV(allAlerts.map(a => ({
+    time: a.timeStr,
+    severity: a.severity.label,
+    category: a.category,
+    alert: a.alert,
+    url: a.url,
+    method: a.method,
+  })), 'pulseguard-console.csv');
+});
+
+/* ── Train model ──────────────────────────────────────────── */
+function trainModel() {
+  const goodPath = document.getElementById('good-path').value.trim();
+  const badPath  = document.getElementById('bad-path').value.trim();
+  if (!goodPath || !badPath) {
+    PG.toast('warning', 'Missing paths', 'Enter both file paths before training.');
+    return;
+  }
+  trainLog.textContent = '';
+  socket.emit('train', { goodpath: goodPath, badpath: badPath });
+  PG.toast('info', 'Training started', 'Do not navigate away.');
+}
+
+/* ── Keyboard shortcuts ───────────────────────────────────── */
+document.addEventListener('keydown', e => {
+  const tag = document.activeElement.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') {
+    if (e.key === 'Escape') document.activeElement.blur();
+    return;
+  }
+  if (e.key === '/' || e.key === 'f') {
+    e.preventDefault();
+    searchInput.focus();
+    searchInput.select();
+  }
+  if (e.key === 'c' || e.key === 'C') document.getElementById('clear-btn').click();
+  if (e.key === 'm' || e.key === 'M') PG.toggleMute();
+});
+</script>
+</body>
+</html>

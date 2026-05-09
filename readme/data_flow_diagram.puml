@@ -1,0 +1,81 @@
+@startuml Data Flow Diagram
+
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam activityStyle rounded
+
+title Data Flow - Intrusion Detection Process
+
+start
+
+:Web Request\n(GET/POST);
+note right
+    Contains:
+    - Method
+    - URL
+    - Headers
+    - Content
+end note
+
+:MITMProxy Intercepts\nRequest;
+
+:Extract Request Data;
+note right
+    - Method
+    - URL (pretty_url)
+    - Headers (dict)
+    - Content (decoded)
+end note
+
+:Send to Flask Server\nvia SocketIO;
+
+:Receive Request\nin Flask Handler;
+
+:Decode URL\n(unquote);
+
+partition "Detection Process" {
+    :Check Rule-Based\nDetection;
+    
+    if (Rule Matched?) then (yes)
+        :Generate Rule Alert;
+        :Send Alert to Frontend;
+        :Log Alert;
+        stop
+    else (no)
+        :Load AI Model\n(model.joblib);
+        :Load TF-IDF Vectorizer;
+        
+        :Parse URL;
+        note right
+            Extract:
+            - path
+            - params
+            - query
+            - fragment
+        end note
+        
+        :Transform URL\n(TF-IDF);
+        
+        :Predict using\nLogistic Regression;
+        
+        if (Malicious?) then (yes)
+            :Generate AI Alert;
+            :Send Alert to Frontend;
+            :Log Alert;
+        else (no)
+            :No Alert\nRequest is Safe;
+        endif
+    endif
+}
+
+:Display Alert in\nWeb Interface;
+
+:Play Alert Sound;
+
+:Update Logs Page;
+
+stop
+
+@enduml
+
+

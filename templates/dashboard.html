@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseGuard — Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    /* ── App shell ──────────────────────────────────────────── */
+    .dash-shell { display: flex; min-height: 100vh; }
+    .pg-sidebar { height: 100vh; position: sticky; top: 0; }
+
+    /* ── Body area ──────────────────────────────────────────── */
+    .dash-body { flex: 1; min-width: 0; }
+
+    /* ── Chart containers ───────────────────────────────────── */
+    .chart-card { position: relative; }
+    .chart-canvas-wrap { position: relative; height: 220px; width: 100%; }
+    .chart-canvas-wrap.donut { height: 200px; }
+
+    /* ── Recent alerts table wrapper ────────────────────────── */
+    .recent-alerts-section { padding: 0 var(--pg-space-xl) var(--pg-space-xl); }
+
+    /* ── Skeleton rows ──────────────────────────────────────── */
+    .skel-row { display: flex; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--pg-border-faint); }
+    .skel-cell { height: 14px; border-radius: 4px; }
+
+    /* ── Date range filter ──────────────────────────────────── */
+    .dash-filters {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 1024px) {
+      .pg-grid-4 { grid-template-columns: repeat(2, 1fr) !important; }
+      .pg-grid-3 { grid-template-columns: repeat(2, 1fr) !important; }
+    }
+    @media (max-width: 768px) {
+      .recent-alerts-section { padding-left: var(--pg-space-md); padding-right: var(--pg-space-md); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="dash-shell">
+  <!-- ── Sidebar ────────────────────────────────────────────── -->
+  <aside class="pg-sidebar">
+    <a href="/" class="pg-sidebar-brand">
+      <img src="{{ url_for('static', filename='img/logo.svg') }}" width="24" height="24" alt="">
+      <span class="brand-name">PulseGuard<span class="brand-dot">.</span></span>
+    </a>
+    <ul class="pg-sidebar-nav">
+      <li><a href="/"><i class="fas fa-house"></i><span>Home</span></a></li>
+      <li class="nav-section-label">Monitor</li>
+      <li><a href="/console"><i class="fas fa-terminal"></i><span data-i18n="nav_console">Console</span></a></li>
+      <li><a href="/dashboard" class="active"><i class="fas fa-chart-line"></i><span data-i18n="nav_dashboard">Dashboard</span></a></li>
+      <li class="nav-section-label">Admin</li>
+      <li><a href="/admin/requests"><i class="fas fa-users"></i><span>Subscriptions</span></a></li>
+      <li><a href="/admin/login"><i class="fas fa-lock"></i><span data-i18n="nav_admin">Admin</span></a></li>
+    </ul>
+    <div class="pg-sidebar-footer">
+      <button class="pg-theme-btn" style="width:100%;justify-content:center;gap:6px;font-size:0.78rem;" title="Toggle theme">
+        <i class="fas fa-sun"></i><span>Theme</span>
+      </button>
+      <button class="pg-btn pg-btn-ghost pg-btn-sm pg-lang-btn" style="width:100%;"><span>عربي</span></button>
+    </div>
+  </aside>
+
+  <!-- ── Dashboard content ──────────────────────────────────── -->
+  <main class="dash-body">
+    <!-- Page header -->
+    <div class="pg-page-header">
+      <div>
+        <h1 class="pg-page-title" data-i18n="dash_title">Analytics Dashboard</h1>
+        <div class="pg-page-subtitle" data-i18n="dash_subtitle">Historical threat analysis</div>
+      </div>
+      <div class="dash-filters">
+        <div class="pg-live-badge">
+          <span class="pg-live-dot"></span>
+          <span>Live</span>
+        </div>
+        <button class="pg-btn pg-btn-ghost pg-btn-sm" id="refresh-btn">
+          <i class="fas fa-rotate"></i> Refresh
+        </button>
+        <button class="pg-btn pg-btn-ghost pg-btn-sm" id="export-btn">
+          <i class="fas fa-download"></i>
+          <span data-i18n="dash_export">Export CSV</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- KPI cards -->
+    <div class="pg-page-body" style="padding-bottom:0;">
+      <div class="pg-grid pg-grid-4" id="kpi-row">
+        <!-- Total alerts -->
+        <div class="pg-stat-card" style="--card-accent-color:var(--pg-primary-subtle)">
+          <div class="pg-stat-icon" style="background:var(--pg-primary-subtle);color:var(--pg-primary-light);border:1px solid var(--pg-border);">
+            <i class="fas fa-bell"></i>
+          </div>
+          <div class="pg-stat-body">
+            <div class="pg-stat-value" id="kpi-total">—</div>
+            <div class="pg-stat-label" data-i18n="dash_total">Total Alerts</div>
+          </div>
+        </div>
+        <!-- Today's alerts -->
+        <div class="pg-stat-card" style="--card-accent-color:rgba(239,68,68,0.06)">
+          <div class="pg-stat-icon" style="background:var(--pg-danger-subtle);color:#f87171;border:1px solid rgba(239,68,68,0.2);">
+            <i class="fas fa-calendar-day"></i>
+          </div>
+          <div class="pg-stat-body">
+            <div class="pg-stat-value" id="kpi-today" style="color:#f87171;">—</div>
+            <div class="pg-stat-label" data-i18n="dash_today">Today's Alerts</div>
+          </div>
+        </div>
+        <!-- Most common attack -->
+        <div class="pg-stat-card" style="--card-accent-color:rgba(245,158,11,0.06)">
+          <div class="pg-stat-icon" style="background:var(--pg-accent-subtle);color:var(--pg-accent-light);border:1px solid rgba(245,158,11,0.2);">
+            <i class="fas fa-triangle-exclamation"></i>
+          </div>
+          <div class="pg-stat-body">
+            <div class="pg-stat-value" id="kpi-common" style="font-size:0.95rem;">—</div>
+            <div class="pg-stat-label" data-i18n="dash_common">Top Attack Type</div>
+          </div>
+        </div>
+        <!-- Unique URLs -->
+        <div class="pg-stat-card" style="--card-accent-color:rgba(56,189,248,0.06)">
+          <div class="pg-stat-icon" style="background:var(--pg-info-subtle);color:var(--pg-info);border:1px solid rgba(56,189,248,0.2);">
+            <i class="fas fa-link"></i>
+          </div>
+          <div class="pg-stat-body">
+            <div class="pg-stat-value" id="kpi-urls">—</div>
+            <div class="pg-stat-label" data-i18n="dash_unique">Unique URLs</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts row 1: Timeline + Donut -->
+    <div class="pg-page-body" style="padding-bottom:0;">
+      <div class="pg-grid" style="grid-template-columns:2fr 1fr;">
+        <!-- Timeline -->
+        <div class="pg-card chart-card">
+          <div class="pg-card-header">
+            <span class="pg-card-title" data-i18n="dash_chart_timeline">Alert Timeline</span>
+            <span class="pg-badge pg-badge-muted" id="timeline-period">Last 30 days</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chart-timeline"></canvas>
+          </div>
+        </div>
+        <!-- Donut -->
+        <div class="pg-card chart-card">
+          <div class="pg-card-header">
+            <span class="pg-card-title" data-i18n="dash_chart_cats">Attack Categories</span>
+          </div>
+          <div class="chart-canvas-wrap donut" style="display:flex;align-items:center;justify-content:center;">
+            <canvas id="chart-donut"></canvas>
+          </div>
+          <div id="donut-legend" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts row 2: Top URLs bar -->
+    <div class="pg-page-body" style="padding-bottom:0;">
+      <div class="pg-card chart-card">
+        <div class="pg-card-header">
+          <span class="pg-card-title" data-i18n="dash_chart_urls">Top Targeted URLs</span>
+          <span class="pg-badge pg-badge-muted">Top 10</span>
+        </div>
+        <div class="chart-canvas-wrap" style="height:180px;">
+          <canvas id="chart-urls"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent alerts table -->
+    <div class="recent-alerts-section" style="margin-top:24px;">
+      <div class="pg-card" style="padding:0;overflow:hidden;">
+        <div class="pg-card-header" style="padding:16px 20px;border-bottom:1px solid var(--pg-border-faint);margin-bottom:0;">
+          <span class="pg-card-title" data-i18n="dash_recent">Recent Alerts</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="pg-input-group" style="width:200px;">
+              <i class="fas fa-magnifying-glass pg-input-icon"></i>
+              <input id="table-search" class="pg-input" type="text" placeholder="Filter…" style="padding:6px 10px 6px 32px;font-size:0.78rem;">
+            </div>
+          </div>
+        </div>
+        <div id="table-skeleton" style="padding:8px 0;">
+          {% for _ in range(5) %}
+          <div class="skel-row">
+            <div class="skel-cell pg-skeleton" style="width:120px;"></div>
+            <div class="skel-cell pg-skeleton" style="width:80px;"></div>
+            <div class="skel-cell pg-skeleton" style="flex:1;"></div>
+            <div class="skel-cell pg-skeleton" style="width:160px;"></div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="pg-table-wrap" id="table-wrap" style="display:none;border:none;border-radius:0;">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Category</th>
+                <th>Severity</th>
+                <th>Alert</th>
+                <th>URL</th>
+              </tr>
+            </thead>
+            <tbody id="alerts-tbody"></tbody>
+          </table>
+        </div>
+        <div class="pg-empty" id="table-empty" style="display:none;">
+          <div class="pg-empty-icon"><i class="fas fa-shield-check"></i></div>
+          <div class="pg-empty-title">No alerts found</div>
+          <div class="pg-empty-desc">No threats detected in your alert log.</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="padding:24px var(--pg-space-xl);"></div>
+  </main>
+</div>
+
+<div id="pg-toast-container"></div>
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+<script>
+/* ══════════════════════════════════════════════════════
+   PulseGuard — Dashboard Logic
+   ══════════════════════════════════════════════════════ */
+
+const CHART_COLORS = ['#0d9488','#f59e0b','#ef4444','#38bdf8','#a78bfa','#34d399','#fb923c','#f472b6'];
+let rawLogs = [];
+let tableSearch = '';
+let chartTimeline, chartDonut, chartUrls;
+
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+Chart.defaults.font.family = "'IBM Plex Sans Arabic', 'Inter', sans-serif";
+
+/* ── Fetch data ───────────────────────────────────────────── */
+async function loadData() {
+  try {
+    const res  = await fetch('/api/logs');
+    const data = await res.json();
+    rawLogs = data.logs || [];
+
+    /* KPIs */
+    document.getElementById('kpi-total').textContent   = data.stats.total;
+    document.getElementById('kpi-today').textContent   = data.stats.today;
+    document.getElementById('kpi-common').textContent  = data.stats.most_common_attack || 'N/A';
+    document.getElementById('kpi-urls').textContent    = data.stats.unique_urls;
+
+    /* Charts */
+    buildTimeline(data.stats.by_date || {});
+    buildDonut(data.stats.categories || {});
+    buildUrlsBar(data.stats.top_urls || {});
+
+    /* Table */
+    renderTable(rawLogs);
+
+    /* Hide skeleton */
+    document.getElementById('table-skeleton').style.display = 'none';
+    document.getElementById('table-wrap').style.display = 'block';
+
+  } catch (e) {
+    PG.toast('error', 'Load failed', 'Could not fetch alert data.');
+    document.getElementById('table-skeleton').style.display = 'none';
+    document.getElementById('table-empty').style.display = 'flex';
+  }
+}
+
+/* ── Timeline chart ───────────────────────────────────────── */
+function buildTimeline(byDate) {
+  const sorted = Object.entries(byDate).sort((a,b) => a[0].localeCompare(b[0])).slice(-30);
+  const labels = sorted.map(([d]) => {
+    const p = d.split('-');
+    return p.length === 3 ? `${p[1]}/${p[2]}` : d;
+  });
+  const vals   = sorted.map(([,v]) => v);
+
+  if (chartTimeline) chartTimeline.destroy();
+  chartTimeline = new Chart(document.getElementById('chart-timeline'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Alerts',
+        data: vals,
+        borderColor: '#0d9488',
+        backgroundColor: 'rgba(13,148,136,0.08)',
+        borderWidth: 2,
+        pointRadius: vals.length > 20 ? 2 : 4,
+        pointBackgroundColor: '#0d9488',
+        tension: 0.35,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, beginAtZero: true, ticks: { precision: 0 } },
+      }
+    }
+  });
+
+  const period = sorted.length === 1 ? sorted[0][0] : `${sorted.length} days`;
+  document.getElementById('timeline-period').textContent = period;
+}
+
+/* ── Donut chart ──────────────────────────────────────────── */
+function buildDonut(categories) {
+  const entries = Object.entries(categories).sort((a,b) => b[1]-a[1]).slice(0,8);
+  const labels  = entries.map(([k]) => k);
+  const vals    = entries.map(([,v]) => v);
+
+  if (chartDonut) chartDonut.destroy();
+  chartDonut = new Chart(document.getElementById('chart-donut'), {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data: vals,
+        backgroundColor: CHART_COLORS,
+        borderColor: 'rgba(12,21,36,0.8)',
+        borderWidth: 2,
+        hoverOffset: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: {
+          label: ctx => ` ${ctx.label}: ${ctx.parsed} (${Math.round(ctx.parsed / vals.reduce((a,b)=>a+b,0) * 100)}%)`
+        }}
+      }
+    }
+  });
+
+  /* Custom legend */
+  const lg = document.getElementById('donut-legend');
+  lg.innerHTML = labels.map((l,i) => `
+    <div style="display:flex;align-items:center;gap:5px;font-size:0.72rem;color:var(--pg-text-muted);">
+      <span style="width:8px;height:8px;border-radius:2px;background:${CHART_COLORS[i]};flex-shrink:0;"></span>
+      ${escHtml(l)}
+    </div>`
+  ).join('');
+}
+
+/* ── URLs bar chart ───────────────────────────────────────── */
+function buildUrlsBar(topUrls) {
+  const entries = Object.entries(topUrls).sort((a,b) => b[1]-a[1]).slice(0,10);
+  const labels  = entries.map(([u]) => u.length > 40 ? u.slice(0,37)+'…' : u);
+  const vals    = entries.map(([,v]) => v);
+
+  if (chartUrls) chartUrls.destroy();
+  chartUrls = new Chart(document.getElementById('chart-urls'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Hits',
+        data: vals,
+        backgroundColor: 'rgba(13,148,136,0.55)',
+        borderColor: '#0d9488',
+        borderWidth: 1,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { precision: 0 } },
+        y: { grid: { display: false }, ticks: { font: { family: "'JetBrains Mono', monospace", size: 11 } } }
+      }
+    }
+  });
+}
+
+/* ── Table render ─────────────────────────────────────────── */
+function renderTable(logs) {
+  const q = tableSearch.toLowerCase();
+  const filtered = q ? logs.filter(l =>
+    (l.alert||'').toLowerCase().includes(q) ||
+    (l.url||'').toLowerCase().includes(q)   ||
+    (l.category||'').toLowerCase().includes(q)
+  ) : logs;
+
+  const tbody = document.getElementById('alerts-tbody');
+  const empty = document.getElementById('table-empty');
+
+  if (!filtered.length) {
+    document.getElementById('table-wrap').style.display = 'none';
+    empty.style.display = 'flex';
+    return;
+  }
+  empty.style.display = 'none';
+  document.getElementById('table-wrap').style.display = 'block';
+
+  const sev = cat => PG.getSeverity(cat);
+  tbody.innerHTML = filtered.slice().reverse().slice(0, 200).map(l => {
+    const s = sev(l.category);
+    const urlShort = l.url && l.url.length > 50 ? l.url.slice(0,47)+'…' : (l.url||'N/A');
+    return `<tr>
+      <td class="mono">${escHtml(l.time_readable || l.timestamp || '')}</td>
+      <td><span class="pg-badge pg-badge-muted" style="font-size:0.68rem;">${escHtml(l.category||'')}</span></td>
+      <td><span class="pg-badge pg-badge-${s.level}">${s.label}</span></td>
+      <td style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(l.alert||'')}</td>
+      <td class="mono" title="${escHtml(l.url||'')}">${escHtml(urlShort)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ── Table search ─────────────────────────────────────────── */
+document.getElementById('table-search').addEventListener('input', e => {
+  tableSearch = e.target.value;
+  renderTable(rawLogs);
+});
+
+/* ── Refresh ──────────────────────────────────────────────── */
+document.getElementById('refresh-btn').addEventListener('click', () => {
+  document.getElementById('table-skeleton').style.display = 'block';
+  document.getElementById('table-wrap').style.display     = 'none';
+  loadData().then(() => PG.toast('success', 'Refreshed', 'Dashboard data updated.'));
+});
+
+/* ── Export CSV ───────────────────────────────────────────── */
+document.getElementById('export-btn').addEventListener('click', () => {
+  PG.exportCSV(rawLogs.map(l => ({
+    time:     l.time_readable || l.timestamp,
+    category: l.category,
+    severity: PG.getSeverity(l.category).label,
+    alert:    l.alert,
+    url:      l.url,
+  })), 'pulseguard-dashboard.csv');
+});
+
+/* ── Init ─────────────────────────────────────────────────── */
+loadData();
+</script>
+</body>
+</html>

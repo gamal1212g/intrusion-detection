@@ -1,0 +1,102 @@
+@startuml System Architecture Diagram
+
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam componentStyle rectangle
+
+title System Architecture - AI-Powered Intrusion Detection System
+
+package "Client Layer" {
+    [Web Browser] as Browser
+    [HTTP Client] as Client
+}
+
+package "Proxy Layer" {
+    [MITMProxy\nPort 8080] as MITMProxy
+    note right of MITMProxy
+        Intercepts HTTP/HTTPS requests
+        Extracts: Method, URL, Headers, Content
+    end note
+}
+
+package "Detection Engine" {
+    [Flask Server\nPort 5000] as FlaskServer
+    [Request Handler] as RequestHandler
+    [Rule-Based Detector] as RuleDetector
+    [AI-Based Detector] as AIDetector
+    [Alert Manager] as AlertManager
+    
+    FlaskServer --> RequestHandler
+    RequestHandler --> RuleDetector
+    RequestHandler --> AIDetector
+    RuleDetector --> AlertManager
+    AIDetector --> AlertManager
+}
+
+package "Data Storage" {
+    database "rules.json" as RulesDB {
+        note right
+            Custom detection rules
+            JSON format
+        end note
+    }
+    
+    database "model.joblib" as ModelDB {
+        note right
+            Trained ML model
+            TF-IDF Vectorizer
+            Logistic Regression
+        end note
+    }
+    
+    database "alert.log" as LogDB {
+        note right
+            Alert logs
+            Timestamp, URL, Method
+        end note
+    }
+}
+
+package "Frontend" {
+    [Web Interface] as WebUI
+    [Home Page] as HomePage
+    [Training Page] as TrainPage
+    [Logs Page] as LogsPage
+    
+    WebUI --> HomePage
+    WebUI --> TrainPage
+    WebUI --> LogsPage
+}
+
+package "Communication" {
+    [SocketIO Server] as SocketIOServer
+    [SocketIO Client] as SocketIOClient
+}
+
+' Connections
+Browser --> WebUI
+Client --> MITMProxy : HTTP/HTTPS\nRequests
+MITMProxy --> SocketIOClient : Request Data
+SocketIOClient --> SocketIOServer : SocketIO\nEvent: 'request'
+SocketIOServer --> RequestHandler
+
+RuleDetector --> RulesDB : Read Rules
+AIDetector --> ModelDB : Load Model
+
+AlertManager --> SocketIOServer : Emit Alert
+AlertManager --> LogDB : Write Log
+SocketIOServer --> WebUI : Real-time\nAlert Updates
+
+WebUI --> SocketIOClient : Connect
+SocketIOClient --> SocketIOServer : WebSocket
+
+' Styling
+Browser -[#blue]-> MITMProxy
+MITMProxy -[#green]-> SocketIOClient
+RequestHandler -[#red]-> RuleDetector
+RequestHandler -[#orange]-> AIDetector
+AlertManager -[#purple]-> WebUI
+
+@enduml
+
+
